@@ -5,7 +5,7 @@ import { LOCAL_AI_CONFIG } from "@/config/local-ai";
 import { APP_FOOTER, ORGANIZATION_CONFIG } from "@/config/organization";
 import { TRAVEL_POLICY } from "@/config/travel-policy";
 import { buildTravelWorkbook, travelWorkbookFilename } from "@/lib/travel-excel";
-import { findAutomaticFareMatch, findFareRouteWarning, findWaypointFareMatch } from "@/lib/travel-fare-matching";
+import { findAutomaticFareMatch, findFareRouteWarning, findWaypointFareMatch, findWaypointFareWarning } from "@/lib/travel-fare-matching";
 import { isManualFareSource, clearPresetFareForDateChange } from "@/lib/fare-dates";
 import { extractApprovedTravelHwpx, extractApprovedTravelPdf } from "@/lib/travel-parser";
 import {
@@ -574,8 +574,8 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
   // 자동 적용된 기준표 운임이 남아 있는 동안만 경고한다. 양방향을 직접 입력하면 사라진다.
   const fareRouteWarning = useMemo(() => {
     const sources = [trip.fareSources?.outbound, trip.fareSources?.return].filter(Boolean);
-    if (hasWaypointRows(trip)) return null;
-    return sources.some((source) => source.sourceType === "preset") ? findFareRouteWarning(trip, farePresets) : null;
+    if (!sources.some((source) => source.sourceType === "preset")) return null;
+    return hasWaypointRows(trip) ? findWaypointFareWarning(trip, farePresets) : findFareRouteWarning(trip, farePresets);
   }, [trip, farePresets]);
   const waypointPlaces = useMemo(() => [...new Set(farePresets.flatMap((preset) => [preset.origin, preset.destination]).map((place) => String(place || "").trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, "ko-KR")), [farePresets]);
   const ledgerCounts = useMemo(() => travelRecordCounts(recentTrips), [recentTrips]);
@@ -768,8 +768,11 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
     // 금액으로 읽지 못한 값이 남아 있으면 제출 서류를 만들지 않는다.
     // 0원으로 채운 신청서가 그대로 결재에 올라가는 일을 막는다.
     const amountIssue = tripAmountIssues(trip)[0];
+    // 경유지가 있으면 구간별로 본다. 한 구간이라도 출장일 운임이 미등록이면 0원 서류를 만들지 않는다.
     const missingDatedFare = (!tripTransportFares(trip).total || trip.fareNeedsDateRefresh)
-      && findAutomaticFareMatch(trip, farePresets).unavailableDate;
+      && (hasWaypointRows(trip)
+        ? findWaypointFareMatch(trip, farePresets).missing.some((leg) => leg.unavailableDate)
+        : findAutomaticFareMatch(trip, farePresets).unavailableDate);
     return sourceMismatch
       || tripRequiredInformationValidationError(trip)
       || tripDateValidationError(trip.startAt, trip.endAt)

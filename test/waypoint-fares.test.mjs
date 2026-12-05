@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findWaypointFareMatch } from "../lib/travel-fare-matching.js";
+import { findWaypointFareMatch, findWaypointFareWarning } from "../lib/travel-fare-matching.js";
 
 const presets = [
   { origin: "전주", destination: "익산", outbound_fare: 3_500, return_fare: 3_600, scope: "global" },
@@ -30,4 +30,24 @@ test("reports the leg without a preset instead of a partial sum", () => {
 test("does nothing without a named waypoint", () => {
   assert.equal(findWaypointFareMatch(trip([{ id: "a", name: " " }]), presets).complete, false);
   assert.equal(findWaypointFareMatch(trip([]), presets).legs.length, 0);
+});
+
+test("warns when a leg matches a narrower preset place", () => {
+  const airport = [
+    { origin: "전주", destination: "익산", outbound_fare: 3_500, return_fare: 3_500, scope: "global" },
+    { origin: "익산", destination: "인천공항", outbound_fare: 30_000, return_fare: 30_000, scope: "global" },
+  ];
+  const warning = findWaypointFareWarning(trip(["익산"], { destination: "인천" }), airport);
+  assert.equal(warning?.presetLocation, "인천공항");
+  assert.equal(findWaypointFareWarning(trip([{ id: "a", name: "익산" }]), presets), null);
+});
+
+test("flags a leg whose fare is not registered for the travel date", () => {
+  const dated = [
+    { origin: "전주", destination: "익산", outbound_fare: 4_000, return_fare: 4_000, effective_from: "2026-10-01" },
+    { origin: "익산", destination: "서울", outbound_fare: 14_700, return_fare: 14_700, effective_from: "0001-01-01", effective_until: "2026-10-01" },
+  ];
+  const match = findWaypointFareMatch(trip(["익산"]), dated);
+  assert.equal(match.complete, false);
+  assert.deepEqual(match.missing.map((leg) => leg.unavailableDate), [true]);
 });
