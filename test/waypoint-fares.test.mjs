@@ -98,3 +98,14 @@ test("does not sum leg fares for a corporate car or a local trip", () => {
   assert.equal(findWaypointFareMatch(trip(["정읍"], { ...typed, transportType: "corporate" }), presets).rows.length, 0);
   assert.equal(findWaypointFareMatch(trip(["정읍"], { ...typed, tripScope: "local" }), presets).complete, false);
 });
+
+test("does not copy a hidden typed fare into the direction left blank", () => {
+  const dated = [
+    { origin: "전주", destination: "익산", outbound_fare: 3_700, return_fare: 3_700, effective_from: "0001-01-01" },
+    { origin: "익산", destination: "서울", outbound_fare: 14_700, return_fare: 14_700, effective_from: "0001-01-01", effective_until: "2026-10-01" },
+  ];
+  const overnight = { startAt: "2026-09-30T09:00", endAt: "2026-10-01T18:00", waypointLegFares: { "익산>서울 (방문기관)": { outbound: 99_000 } } };
+  const match = findWaypointFareMatch(trip(["익산"], overnight), dated);
+  assert.equal(match.complete, false);
+  assert.equal(match.rows[1].returnSource, "missing");
+});

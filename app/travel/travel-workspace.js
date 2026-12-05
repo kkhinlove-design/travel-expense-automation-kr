@@ -1639,7 +1639,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
                       {waypointLegRows.map((row) => (
                         <div key={row.key} className={styles.legFareRow}>
                           <span>{row.origin} → {travelDestinationRegion(row.destination) || row.destination}</span>
-                          {[["outbound", "가는 길", row.manualOutbound, row.manualReturn], ["return", "오는 길", row.manualReturn, row.manualOutbound]].map(([direction, label, own, other]) => (
+                          {[["outbound", "가는 길", row.manualOutbound, row.returnSource === "preset" ? null : row.manualReturn], ["return", "오는 길", row.manualReturn, row.outboundSource === "preset" ? null : row.manualOutbound]].map(([direction, label, own, other]) => (
                             row[`${direction}Source`] === "preset"
                               ? <em key={direction}>{label} · 기준표 {money(row[direction])}</em>
                               : <label key={direction}><span>{label}</span><input type="number" min="0" step="100" value={own ?? ""} placeholder={other != null ? String(other) : "금액"} onChange={(event) => updateLegFare(row.key, direction, event.target.value)} aria-label={`${row.origin}에서 ${row.destination} ${label} 운임`} /></label>
