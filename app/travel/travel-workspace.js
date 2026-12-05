@@ -682,6 +682,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
         ...(key === "purpose" ? {
           participants: current.participants.map((participant) => ({ ...participant, purpose: value })),
         } : {}),
+        ...(["transportType", "tripScope"].includes(key) && changed ? { waypointLegFares: {} } : {}),
         ...(invalidateFare ? {
           outboundTransportActual: 0,
           returnTransportActual: 0,
@@ -1638,13 +1639,12 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
                       {waypointLegRows.map((row) => (
                         <div key={row.key} className={styles.legFareRow}>
                           <span>{row.origin} → {travelDestinationRegion(row.destination) || row.destination}</span>
-                          {row.source === "preset" ? <em>기준표 · 가는 길 {money(row.outbound)} · 오는 길 {money(row.return)}</em> : (
-                            <>
-                              <label><span>가는 길</span><input type="number" min="0" step="100" value={row.manualOutbound ?? ""} placeholder={row.manualReturn != null ? String(row.manualReturn) : "금액"} onChange={(event) => updateLegFare(row.key, "outbound", event.target.value)} aria-label={`${row.origin}에서 ${row.destination} 가는 길 운임`} /></label>
-                              <label><span>오는 길</span><input type="number" min="0" step="100" value={row.manualReturn ?? ""} placeholder={row.manualOutbound != null ? String(row.manualOutbound) : "금액"} onChange={(event) => updateLegFare(row.key, "return", event.target.value)} aria-label={`${row.origin}에서 ${row.destination} 오는 길 운임`} /></label>
-                              <small>{row.unavailableDate ? "출장일 운임 미등록" : row.ambiguous ? "기준표 금액이 여러 개" : "기준표에 없음"} · 직접 입력{row.source === "manual" ? " 적용" : " 필요"} (한쪽만 적으면 왕복 같은 금액)</small>
-                            </>
-                          )}
+                          {[["outbound", "가는 길", row.manualOutbound, row.manualReturn], ["return", "오는 길", row.manualReturn, row.manualOutbound]].map(([direction, label, own, other]) => (
+                            row[`${direction}Source`] === "preset"
+                              ? <em key={direction}>{label} · 기준표 {money(row[direction])}</em>
+                              : <label key={direction}><span>{label}</span><input type="number" min="0" step="100" value={own ?? ""} placeholder={other != null ? String(other) : "금액"} onChange={(event) => updateLegFare(row.key, direction, event.target.value)} aria-label={`${row.origin}에서 ${row.destination} ${label} 운임`} /></label>
+                          ))}
+                          {row.source !== "preset" ? <small>{row.unavailableDate ? "출장일 운임 미등록" : row.ambiguous ? "기준표 금액이 여러 개" : "기준표에 없음"} · 직접 입력{row.source === "manual" ? " 적용" : " 필요"} (한쪽만 적으면 왕복 같은 금액)</small> : null}
                         </div>
                       ))}
                     </div>

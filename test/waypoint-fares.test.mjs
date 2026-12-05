@@ -79,3 +79,22 @@ test("keeps the preset for a leg even when a typed fare exists, and still report
   assert.equal(unfilled.complete, false);
   assert.deepEqual(unfilled.missing.map((leg) => leg.key), ["정읍>서울 (방문기관)"]);
 });
+
+test("typed fare fills only the direction whose date has no preset", () => {
+  const dated = [
+    { origin: "전주", destination: "익산", outbound_fare: 3_700, return_fare: 3_700, effective_from: "0001-01-01" },
+    { origin: "익산", destination: "서울", outbound_fare: 14_700, return_fare: 14_700, effective_from: "0001-01-01", effective_until: "2026-10-01" },
+  ];
+  const overnight = { startAt: "2026-09-30T09:00", endAt: "2026-10-01T18:00", waypointLegFares: { "익산>서울 (방문기관)": { outbound: 99_000, return: 16_000 } } };
+  const match = findWaypointFareMatch(trip(["익산"], overnight), dated);
+  assert.equal(match.complete, true);
+  assert.equal(match.outbound, 3_700 + 14_700);
+  assert.equal(match.return, 3_700 + 16_000);
+  assert.deepEqual([match.rows[1].outboundSource, match.rows[1].returnSource], ["preset", "manual"]);
+});
+
+test("does not sum leg fares for a corporate car or a local trip", () => {
+  const typed = { waypointLegFares: { "전주>정읍": { outbound: 5_000 }, "정읍>서울 (방문기관)": { outbound: 20_000 } } };
+  assert.equal(findWaypointFareMatch(trip(["정읍"], { ...typed, transportType: "corporate" }), presets).rows.length, 0);
+  assert.equal(findWaypointFareMatch(trip(["정읍"], { ...typed, tripScope: "local" }), presets).complete, false);
+});

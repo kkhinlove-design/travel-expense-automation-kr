@@ -137,7 +137,7 @@
 .legFareList > strong { color: #515a69; font-size: 12px; font-weight: 800; }
 .legFareRow { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
 .legFareRow > span { color: #2f3744; font-weight: 800; }
-.legFareRow em { grid-column: 2 / -1; color: #5d6676; font-style: normal; }
+.legFareRow em { color: #5d6676; font-style: normal; }
 .legFareRow label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; color: #6b7482; font-size: 12px; }
 .legFareRow input { min-height: 36px; }
 .legFareRow small { grid-column: 1 / -1; color: #9b6a1f; font-size: 12px; }
@@ -417,7 +417,7 @@
   .waypointHeader { align-items: stretch; flex-direction: column; }
   .waypointHeader button { align-self: flex-start; }
   .legFareRow { grid-template-columns: 1fr 1fr; }
-  .legFareRow > span, .legFareRow em { grid-column: 1 / -1; }
+  .legFareRow > span { grid-column: 1 / -1; }
   .participantInputs, .participantExpenseInputs { grid-template-columns: 1fr; }
   .checkRow label { width: 100%; min-width: 0; }
   .participantCardTop { flex-wrap: wrap; }
