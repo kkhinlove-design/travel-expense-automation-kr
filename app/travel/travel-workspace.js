@@ -595,8 +595,14 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       const waypointMatch = findWaypointFareMatch(trip, farePresets);
       if (!waypointMatch.complete) {
         if (waypointMatch.missing.length) {
-          const missingText = waypointMatch.missing.map((leg) => `${leg.origin} → ${travelDestinationRegion(leg.destination) || leg.destination}`).join(", ");
-          setNotice(`${missingText} 구간은 운임 기준표에 없어 경유 운임을 자동으로 넣지 못했습니다. 경유지명을 기준표의 지명으로 고치거나 가는 길·오는 길 운임을 직접 입력해 주세요.`);
+          const legName = (leg) => `${leg.origin} → ${travelDestinationRegion(leg.destination) || leg.destination}`;
+          const undated = waypointMatch.missing.filter((leg) => leg.unavailableDate).map(legName).join(", ");
+          const unknown = waypointMatch.missing.filter((leg) => !leg.unavailableDate).map(legName).join(", ");
+          setNotice([
+            undated ? `${undated} 구간은 해당 출장일에 적용할 운임이 아직 등록되지 않았습니다(인상 전 요금은 대신 적용하지 않습니다).` : "",
+            unknown ? `${unknown} 구간은 운임 기준표에 없습니다.` : "",
+            "경유 운임을 자동으로 넣지 못했으니 가는 길·오는 길 운임을 직접 입력하거나 관리자에게 운임 등록을 요청해 주세요.",
+          ].filter(Boolean).join(" "));
         }
         return;
       }
