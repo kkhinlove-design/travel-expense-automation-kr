@@ -133,6 +133,14 @@
 .waypointList b { display: grid; width: 25px; height: 25px; place-items: center; border-radius: 7px; background: var(--navy); color: #fff; font-size: 11px; }
 .waypointList input { min-height: 38px; }
 .waypointList button { min-height: 36px; padding: 0 9px; border-radius: 7px; background: #f3e9e7; color: #9b4c42; font-size: 12px; font-weight: 800; }
+.legFareList { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed #d3d9e2; }
+.legFareList > strong { color: #515a69; font-size: 12px; font-weight: 800; }
+.legFareRow { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; font-size: 13px; }
+.legFareRow > span { color: #2f3744; font-weight: 800; }
+.legFareRow em { grid-column: 2 / -1; color: #5d6676; font-style: normal; }
+.legFareRow label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; color: #6b7482; font-size: 12px; }
+.legFareRow input { min-height: 36px; }
+.legFareRow small { grid-column: 1 / -1; color: #9b6a1f; font-size: 12px; }
 .waypointEmpty { margin: 10px 0 0; color: #858d99; font-size: 12px; }
 .checkRow { display: flex; gap: 8px; }
 .checkRow label { display: flex; width: max-content; min-width: 220px; min-height: 42px; align-items: center; gap: 8px; padding: 0 11px; border: 1px solid #d5d9df; border-radius: 9px; color: #515a69; font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -408,6 +416,8 @@
   .participantHeader, .participantExpenseHeading { align-items: stretch; flex-direction: column; }
   .waypointHeader { align-items: stretch; flex-direction: column; }
   .waypointHeader button { align-self: flex-start; }
+  .legFareRow { grid-template-columns: 1fr 1fr; }
+  .legFareRow > span, .legFareRow em { grid-column: 1 / -1; }
   .participantInputs, .participantExpenseInputs { grid-template-columns: 1fr; }
   .checkRow label { width: 100%; min-width: 0; }
   .participantCardTop { flex-wrap: wrap; }

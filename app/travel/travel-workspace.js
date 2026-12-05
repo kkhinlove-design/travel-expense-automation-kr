@@ -176,6 +176,7 @@ function blankTrip(user, defaultOrigin = "", defaultReportApprovalLine = ORGANIZ
     transportDestination: "",
     origin: preferredOrigin,
     waypoints: [],
+    waypointLegFares: {},
     startAt: "",
     endAt: "",
     transportType: "personal",
@@ -238,6 +239,7 @@ function tripWithFarePreset(current, item) {
     ...current,
     transportDestination: current.destination,
     waypoints: [],
+    waypointLegFares: {},
     outboundTransportActual: outbound,
     returnTransportActual: returning,
     transportActual: outbound + returning,
@@ -256,7 +258,8 @@ function tripWithWaypointFares(current, match) {
   const returning = keepReturn ? fareValue(current.returnTransportActual) : match.return;
   const points = tripRoutePoints(current);
   const base = {
-    provider: "저장된 대중교통 운임",
+    // sourceType이 preset이라 출장일이 바뀌면 다시 계산된다. 직접 적은 구간 금액은 그대로 다시 더해진다.
+    provider: match.legs.some((leg) => leg.source === "manual") ? "구간 합산(기준표·구간별 입력)" : "저장된 대중교통 운임",
     sourceType: "preset",
     mode: "public",
     grade: current.transportType === "personal" ? "인정 운임" : "수동 운임",
@@ -578,6 +581,9 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
     return hasWaypointRows(trip) ? findWaypointFareWarning(trip, farePresets) : findFareRouteWarning(trip, farePresets);
   }, [trip, farePresets]);
   const waypointPlaces = useMemo(() => [...new Set(farePresets.flatMap((preset) => [preset.origin, preset.destination]).map((place) => String(place || "").trim()).filter(Boolean))].sort((left, right) => left.localeCompare(right, "ko-KR")), [farePresets]);
+  const waypointLegRows = useMemo(() => (hasWaypointRows(trip) && !tripBlankWaypointError(trip) && farePresets.length
+    ? findWaypointFareMatch(trip, farePresets).rows : []),
+  [farePresets, trip.origin, trip.destination, trip.transportType, trip.tripScope, trip.startAt, trip.endAt, trip.waypoints, trip.waypointLegFares]);
   const ledgerCounts = useMemo(() => travelRecordCounts(recentTrips), [recentTrips]);
   const filteredTrips = useMemo(() => filterTravelRecords(recentTrips, ledgerFilter), [recentTrips, ledgerFilter]);
   const ledger = useMemo(() => paginateTravelRecords(filteredTrips, ledgerPage), [filteredTrips, ledgerPage]);
@@ -601,7 +607,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
           setNotice([
             undated ? `${undated} 구간은 해당 출장일에 적용할 운임이 아직 등록되지 않았습니다(인상 전 요금은 대신 적용하지 않습니다).` : "",
             unknown ? `${unknown} 구간은 운임 기준표에 없습니다.` : "",
-            "경유 운임을 자동으로 넣지 못했으니 가는 길·오는 길 운임을 직접 입력하거나 관리자에게 운임 등록을 요청해 주세요.",
+            "경유지 아래 ‘구간별 운임’ 칸에 해당 구간 금액을 직접 넣으면 나머지 구간과 더해 적용합니다.",
           ].filter(Boolean).join(" "));
         }
         return;
@@ -615,7 +621,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
         if (!currentMatch.complete) return current;
         return updateReportForBasisChange(current, tripWithWaypointFares(current, currentMatch));
       });
-      const legText = waypointMatch.legs.map((leg) => `${leg.origin}→${travelDestinationRegion(leg.destination) || leg.destination} ${money(leg.outbound)}`).join(" + ");
+      const legText = waypointMatch.legs.map((leg) => `${leg.origin}→${travelDestinationRegion(leg.destination) || leg.destination} ${money(leg.outbound)}${leg.source === "manual" ? "(직접 입력)" : ""}`).join(" + ");
       setNotice(`경유 구간 운임을 더해 적용했습니다. 가는 길 ${money(waypointMatch.outbound)}(${legText}) · 오는 길 ${money(waypointMatch.return)} · 왕복 ${money(waypointMatch.outbound + waypointMatch.return)}`);
       return;
     }
@@ -641,7 +647,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       return updateReportForBasisChange(current, tripWithFarePreset(current, currentMatch.preset));
     });
     setNotice(`관리자 운임 ${automaticPreset.origin} → ${automaticPreset.destination} 왕복 ${money(fareValue(automaticPreset.outbound_fare ?? automaticPreset.outboundFare) + fareValue(automaticPreset.return_fare ?? automaticPreset.returnFare))}을 자동 적용했습니다.`);
-  }, [farePresets, trip.id, trip.origin, trip.destination, trip.transportDestination, trip.transportType, trip.tripScope, trip.startAt, trip.endAt, trip.waypoints, trip.outboundTransportActual, trip.returnTransportActual, trip.fareSource, trip.fareSources, trip.fareNeedsDateRefresh]);
+  }, [farePresets, trip.id, trip.origin, trip.destination, trip.transportDestination, trip.transportType, trip.tripScope, trip.startAt, trip.endAt, trip.waypoints, trip.waypointLegFares, trip.outboundTransportActual, trip.returnTransportActual, trip.fareSource, trip.fareSources, trip.fareNeedsDateRefresh]);
 
   const update = (key, value) => {
     if (["origin", "transportDestination", "destination", "startAt", "endAt", "transportType", "tripScope"].includes(key)) {
@@ -888,6 +894,29 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
     setNotice("경유지가 삭제되어 왕복 운임을 다시 확인하고 있습니다.");
   }
 
+  // 기준표에 없는 구간의 금액을 직접 적는다. 운임을 비우면 자동 적용 로직이 구간 합계를 다시 계산한다.
+  function updateLegFare(legKey, direction, value) {
+    setTrip((current) => {
+      const legFares = { ...(current.waypointLegFares ?? {}) };
+      const entry = { ...(legFares[legKey] ?? {}) };
+      if (value === "") delete entry[direction];
+      else entry[direction] = fareValue(value);
+      if (Object.keys(entry).length) legFares[legKey] = entry;
+      else delete legFares[legKey];
+      return {
+        ...current,
+        waypointLegFares: legFares,
+        outboundTransportActual: 0,
+        returnTransportActual: 0,
+        transportActual: 0,
+        fareSource: null,
+        fareSources: {},
+      };
+    });
+    setFareOptions([]);
+    setFareNotice("");
+  }
+
   function updateDirectionalFare(direction, value) {
     setNotice(`${direction === "return" ? "오는 길" : "가는 길"} 운임을 직접 입력한 금액으로 적용했습니다.`);
     const key = direction === "return" ? "returnTransportActual" : "outboundTransportActual";
@@ -1076,6 +1105,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       position: parsedParticipants[0].position,
       employeeName: parsedParticipants[0].employeeName,
       waypoints: [],
+      waypointLegFares: {},
       transportDestination: parsed.destination || "",
       outboundTransportActual: 0,
       returnTransportActual: 0,
@@ -1602,6 +1632,23 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
                 <div className={`${styles.fieldWide} ${styles.waypointField}`}>
                   <div className={styles.waypointHeader}><div><span>경유지</span><small>가는 길 순서대로 추가하면 오는 길에는 역순으로 반영되고, 구간별 기준표 운임을 더해 넣습니다.</small></div><button type="button" onClick={addWaypoint}>+ 경유지 추가</button></div>
                   {trip.waypoints?.length ? <div className={styles.waypointList}>{trip.waypoints.map((waypoint, index) => <div key={waypoint.id}><b>{index + 1}</b><input value={waypoint.name} onChange={(event) => updateWaypoint(waypoint.id, event.target.value)} placeholder="예: 익산터미널" list="waypoint-places" /><button type="button" onClick={() => removeWaypoint(waypoint.id)} aria-label={`경유지 ${index + 1} 삭제`}>삭제</button></div>)}<datalist id="waypoint-places">{waypointPlaces.map((place) => <option key={place} value={place} />)}</datalist></div> : <p className={styles.waypointEmpty}>경유지가 없으면 추가하지 않아도 됩니다.</p>}
+                  {waypointLegRows.length ? (
+                    <div className={styles.legFareList}>
+                      <strong>구간별 운임</strong>
+                      {waypointLegRows.map((row) => (
+                        <div key={row.key} className={styles.legFareRow}>
+                          <span>{row.origin} → {travelDestinationRegion(row.destination) || row.destination}</span>
+                          {row.source === "preset" ? <em>기준표 · 가는 길 {money(row.outbound)} · 오는 길 {money(row.return)}</em> : (
+                            <>
+                              <label><span>가는 길</span><input type="number" min="0" step="100" value={row.manualOutbound ?? ""} placeholder={row.manualReturn != null ? String(row.manualReturn) : "금액"} onChange={(event) => updateLegFare(row.key, "outbound", event.target.value)} aria-label={`${row.origin}에서 ${row.destination} 가는 길 운임`} /></label>
+                              <label><span>오는 길</span><input type="number" min="0" step="100" value={row.manualReturn ?? ""} placeholder={row.manualOutbound != null ? String(row.manualOutbound) : "금액"} onChange={(event) => updateLegFare(row.key, "return", event.target.value)} aria-label={`${row.origin}에서 ${row.destination} 오는 길 운임`} /></label>
+                              <small>{row.unavailableDate ? "출장일 운임 미등록" : row.ambiguous ? "기준표 금액이 여러 개" : "기준표에 없음"} · 직접 입력{row.source === "manual" ? " 적용" : " 필요"} (한쪽만 적으면 왕복 같은 금액)</small>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
                 <Field label="출발 일시"><input type="datetime-local" value={trip.startAt} onChange={(event) => update("startAt", event.target.value)} /></Field>
                 <Field label="도착 일시"><input type="datetime-local" value={trip.endAt} onChange={(event) => update("endAt", event.target.value)} /></Field>

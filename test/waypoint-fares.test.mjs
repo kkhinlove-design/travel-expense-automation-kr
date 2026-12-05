@@ -62,3 +62,20 @@ test("warns when only the return date matches a narrower preset place", () => {
   assert.equal(findWaypointFareWarning(trip(["익산"], overnight), dated)?.presetLocation, "인천공항");
   assert.equal(findFareRouteWarning(trip([], { ...overnight, origin: "익산" }), dated)?.presetLocation, "인천공항");
 });
+
+test("uses a fare typed for a leg that has no preset and mirrors one direction", () => {
+  const withManual = trip(["정읍"], { waypointLegFares: { "전주>정읍": { outbound: 5_000 }, "정읍>서울 (방문기관)": { outbound: 20_000, return: 21_000 } } });
+  const match = findWaypointFareMatch(withManual, presets);
+  assert.equal(match.complete, true);
+  assert.equal(match.outbound, 25_000);
+  assert.equal(match.return, 26_000);
+  assert.deepEqual(match.rows.map((row) => row.source), ["manual", "manual"]);
+});
+
+test("keeps the preset for a leg even when a typed fare exists, and still reports unfilled legs", () => {
+  const partly = trip(["익산"], { waypointLegFares: { "전주>익산": { outbound: 99_999 } } });
+  assert.equal(findWaypointFareMatch(partly, presets).outbound, 20_500);
+  const unfilled = findWaypointFareMatch(trip(["정읍"], { waypointLegFares: { "전주>정읍": { outbound: 5_000 } } }), presets);
+  assert.equal(unfilled.complete, false);
+  assert.deepEqual(unfilled.missing.map((leg) => leg.key), ["정읍>서울 (방문기관)"]);
+});
