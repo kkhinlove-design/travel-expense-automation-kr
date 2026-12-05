@@ -22,6 +22,7 @@ import {
   LABOR_MEAL_REGIONS,
   LODGING_CAPS,
   normalizeTripWaypoints,
+  tripBlankWaypointError,
   PROJECT_TYPES,
   TRANSPORT_TYPES,
   tripAmountIssues,
@@ -700,6 +701,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       || tripDateValidationError(trip.startAt, trip.endAt)
       || amountIssue
       || (missingDatedFare ? "해당 출장일의 운임이 미등록 상태입니다. 확인된 운임을 입력한 뒤 서류를 만들어 주세요." : "")
+      || tripBlankWaypointError(trip)
       || tripRouteValidationError(trip)
       || reportDocumentError(trip)
       || (trip.reportNeedsReview ? "출장 정보가 바뀌었습니다. 복명 내용을 다시 작성하거나 확인 완료해 주세요." : "");

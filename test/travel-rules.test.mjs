@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   calculateTripExpense,
   fareGradeForDocument,
+  tripBlankWaypointError,
   tripRoutePoints,
   tripTransportFares,
 } from "../lib/travel-rules.js";
@@ -110,4 +111,10 @@ test("applies the corporate-car 50 percent daily allowance", () => {
 
   assert.equal(expense.perDiem, 12_500);
   assert.match(expense.ruleSummary, /50%/);
+});
+
+test("blocks documents while a waypoint row has no name", () => {
+  assert.equal(tripBlankWaypointError({ waypoints: [] }), "");
+  assert.equal(tripBlankWaypointError({ waypoints: [{ id: "a", name: "익산" }, "정읍"] }), "");
+  assert.match(tripBlankWaypointError({ waypoints: [{ id: "a", name: "익산" }, { id: "b", name: "  " }] }), /경유지/);
 });
