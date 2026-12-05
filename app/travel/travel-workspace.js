@@ -200,6 +200,12 @@ function blankTrip(user, defaultOrigin = "", defaultReportApprovalLine = ORGANIZ
   };
 }
 
+// 이름을 아직 적지 않은 경유지 칸도 "경유지 있음"으로 본다. 이름 유무로 판단하면
+// 칸을 추가하자마자 직통 기준 운임이 자동 적용되면서 그 칸이 지워진다.
+function hasWaypointRows(trip) {
+  return Array.isArray(trip?.waypoints) && trip.waypoints.length > 0;
+}
+
 function tripWithFarePreset(current, item) {
   const keepOutbound = isManualFareSource(current.fareSources?.outbound);
   const keepReturn = isManualFareSource(current.fareSources?.return);
@@ -537,7 +543,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
     if (!farePresets.length
       || (hasFareSource && !trip.fareNeedsDateRefresh)
       || (tripTransportFares(trip).total && !trip.fareNeedsDateRefresh)
-      || normalizeTripWaypoints(trip).length) return;
+      || hasWaypointRows(trip)) return;
 
     const automaticMatch = findAutomaticFareMatch(trip, farePresets);
     if (automaticMatch.ambiguous && !automaticMatch.preset) {
@@ -554,7 +560,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       const currentHasFareSource = Boolean(current.fareSource || current.fareSources?.outbound || current.fareSources?.return);
       if ((currentHasFareSource && !current.fareNeedsDateRefresh)
         || (tripTransportFares(current).total && !current.fareNeedsDateRefresh)
-        || normalizeTripWaypoints(current).length) return current;
+        || hasWaypointRows(current)) return current;
       const currentMatch = findAutomaticFareMatch(current, farePresets);
       if (!currentMatch.preset) return current;
       return updateReportForBasisChange(current, tripWithFarePreset(current, currentMatch.preset));
@@ -603,7 +609,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
           fareSources: {},
         } : {}),
       };
-      if (datedFareChanged && !routeBasisChanged && !normalizeTripWaypoints(next).length) {
+      if (datedFareChanged && !routeBasisChanged && !hasWaypointRows(next)) {
         const datedMatch = findAutomaticFareMatch(next, farePresets);
         if (datedMatch.preset) next = tripWithFarePreset(next, datedMatch.preset);
       }
