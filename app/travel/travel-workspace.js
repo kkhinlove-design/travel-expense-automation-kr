@@ -1342,6 +1342,8 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
     window.print();
   }
 
+  const printBlockReason = finalDocumentError();
+
   async function lookupFares(direction = "outbound") {
     const date = String((direction === "return" ? trip.endAt : trip.startAt) || "").slice(0, 10);
     const points = tripRoutePoints(trip, direction);
@@ -1714,7 +1716,10 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
       </section>
 
       <footer className={styles.footer}>{APP_FOOTER}</footer>
-      <PrintBundle trip={trip} expense={expense} />
+      {/* 인쇄 버튼을 거치지 않는 브라우저 인쇄(Ctrl+P)에서도 검증에 걸린 서류는 출력하지 않는다. */}
+      {printBlockReason
+        ? <section className={styles.printBundle} aria-hidden="true"><article className={styles.a4Portrait}><h1>서류를 인쇄할 수 없습니다</h1><p>{printBlockReason}</p><p>화면에서 해당 항목을 고친 뒤 다시 인쇄해 주세요.</p></article></section>
+        : <PrintBundle trip={trip} expense={expense} />}
     </main>
   );
 }
