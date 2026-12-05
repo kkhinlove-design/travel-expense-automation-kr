@@ -1644,7 +1644,7 @@ export default function TravelWorkspace({ user, defaultOrigin, defaultReportAppr
                               ? <em key={direction}>{label} · 기준표 {money(row[direction])}</em>
                               : <label key={direction}><span>{label}</span><input type="number" min="0" step="100" value={own ?? ""} placeholder={other != null ? String(other) : "금액"} onChange={(event) => updateLegFare(row.key, direction, event.target.value)} aria-label={`${row.origin}에서 ${row.destination} ${label} 운임`} /></label>
                           ))}
-                          {row.source !== "preset" ? <small>{row.unavailableDate ? "출장일 운임 미등록" : row.ambiguous ? "기준표 금액이 여러 개" : "기준표에 없음"} · 직접 입력{row.source === "manual" ? " 적용" : " 필요"} (한쪽만 적으면 왕복 같은 금액)</small> : null}
+                          {row.source !== "preset" ? <small>{row.unavailableDate ? "출장일 운임 미등록" : row.ambiguous ? "기준표 금액이 여러 개" : "기준표에 없음"} · 직접 입력{row.source === "manual" ? " 적용" : " 필요"}{row.outboundSource !== "preset" && row.returnSource !== "preset" ? " (한쪽만 적으면 왕복 같은 금액)" : " (기준표가 없는 방향만 입력)"}</small> : null}
                         </div>
                       ))}
                     </div>
