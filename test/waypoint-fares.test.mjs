@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { findWaypointFareMatch, findWaypointFareWarning } from "../lib/travel-fare-matching.js";
+import { findFareRouteWarning, findWaypointFareMatch, findWaypointFareWarning } from "../lib/travel-fare-matching.js";
 
 const presets = [
   { origin: "전주", destination: "익산", outbound_fare: 3_500, return_fare: 3_600, scope: "global" },
@@ -50,4 +50,15 @@ test("flags a leg whose fare is not registered for the travel date", () => {
   const match = findWaypointFareMatch(trip(["익산"]), dated);
   assert.equal(match.complete, false);
   assert.deepEqual(match.missing.map((leg) => leg.unavailableDate), [true]);
+});
+
+test("warns when only the return date matches a narrower preset place", () => {
+  const dated = [
+    { origin: "전주", destination: "익산", outbound_fare: 3_700, return_fare: 3_700, effective_from: "0001-01-01" },
+    { origin: "익산", destination: "인천", outbound_fare: 20_000, return_fare: 20_000, effective_from: "0001-01-01", effective_until: "2026-10-01" },
+    { origin: "익산", destination: "인천공항", outbound_fare: 30_000, return_fare: 30_000, effective_from: "2026-10-01" },
+  ];
+  const overnight = { destination: "인천", startAt: "2026-09-30T09:00", endAt: "2026-10-01T18:00" };
+  assert.equal(findWaypointFareWarning(trip(["익산"], overnight), dated)?.presetLocation, "인천공항");
+  assert.equal(findFareRouteWarning(trip([], { ...overnight, origin: "익산" }), dated)?.presetLocation, "인천공항");
 });
